@@ -1,0 +1,7 @@
+plugins { id 'org.jetbrains.kotlin.jvm' version '2.4.21' apply false }
+allprojects { repositories { mavenCentral() } }
+subprojects {
+    apply plugin: 'org.jetbrains.kotlin.jvm'
+    kotlin { compilerOptions { jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17 } }
+    java { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+}

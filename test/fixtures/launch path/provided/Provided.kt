@@ -1,0 +1,3 @@
+package compileonly
+
+class Provided

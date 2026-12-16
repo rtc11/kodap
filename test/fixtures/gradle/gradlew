@@ -1,0 +1,16 @@
+#!/bin/sh
+# Test helper, not a distributable Gradle wrapper. Reuses an installed Gradle.
+set -eu
+if [ -n "${GRADLE_JAVA_HOME:-}" ]; then
+    JAVA_HOME=$GRADLE_JAVA_HOME; export JAVA_HOME
+elif [ -x /usr/libexec/java_home ]; then
+    compatible=$(/usr/libexec/java_home -v 21 2>/dev/null || true)
+    if [ -n "$compatible" ]; then JAVA_HOME=$compatible; export JAVA_HOME; fi
+fi
+if [ -n "${GRADLE:-}" ]; then exec "$GRADLE" "$@"; fi
+if command -v gradle >/dev/null 2>&1; then exec gradle "$@"; fi
+for executable in "$HOME"/.gradle/wrapper/dists/gradle-9.5.0-bin/*/gradle-9.5.0/bin/gradle; do
+    if [ -x "$executable" ]; then exec "$executable" "$@"; fi
+done
+echo 'Gradle fixture requires gradle on PATH, GRADLE=/path/to/gradle, or cached Gradle 9.5.0' >&2
+exit 1

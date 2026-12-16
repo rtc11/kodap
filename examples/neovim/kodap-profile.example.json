@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "defaults": { "application": "api" },
+  "profiles": [
+    {
+      "name": "api",
+      "intent": "application",
+      "configuration": {
+        "type": "kodap",
+        "request": "launch",
+        "nob": "./nob",
+        "module": "api",
+        "args": ["--port", "8080"]
+      }
+    },
+    {
+      "name": "worker",
+      "intent": "application",
+      "configuration": {
+        "type": "kodap",
+        "request": "launch",
+        "nob": "./nob",
+        "module": "worker"
+      }
+    }
+  ]
+}

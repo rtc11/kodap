@@ -14,7 +14,7 @@ struct Version (Printable)
     String vm_name;
 }
 
-fn usz! Version.to_format(&self, Formatter* f) @dynamic
+fn usz? Version.to_format(&self, Formatter* f) @dynamic
 {
     return f.printf(`%s
 JDWP: %d.%d
@@ -52,7 +52,7 @@ struct Class
     ClassStatus status;
 }
 
-fn usz! Class.to_format(&self, Formatter* f) @dynamic
+fn usz? Class.to_format(&self, Formatter* f) @dynamic
 {
     return f.printf(`ref:       %s
 id:        %s

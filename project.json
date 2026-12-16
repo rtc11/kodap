@@ -2,7 +2,8 @@
   "targets": {
     "kodap": {
       "type": "executable",
-      "sources": ["src/"],
+      "sources": ["src/client/**"],
+      "test-sources": ["test/**"],
     },
   }
 }

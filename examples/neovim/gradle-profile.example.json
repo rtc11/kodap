@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "defaults": { "application": "app", "test": "unit", "test_file": "unit-file" },
+  "profiles": [
+    {
+      "name": "app",
+      "configuration": { "type": "kodap", "gradle": "./gradlew", "gradleTask": ":app:run" }
+    },
+    {
+      "name": "unit",
+      "intent": "test",
+      "configuration": { "type": "kodap", "gradle": "./gradlew", "gradleTask": ":app:test" }
+    },
+    {
+      "name": "unit-file",
+      "intent": "test_file",
+      "configuration": { "type": "kodap", "gradle": "./gradlew", "gradleTask": ":app:test" }
+    }
+  ]
+}

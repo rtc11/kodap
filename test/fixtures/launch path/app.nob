@@ -1,0 +1,5 @@
+sources=app
+resources=assets
+main=launchfixture.Runner
+dependency=module:lib
+compileOnly=module:provided

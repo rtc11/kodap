@@ -1,3 +1,9 @@
 *.dSYM/
 build/
+out/
+__pycache__/
+.nob/
+.out/
+.gradle/
+examples/kotlin/sample.jar
 kodap

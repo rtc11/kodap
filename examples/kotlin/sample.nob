@@ -1,0 +1,2 @@
+# nob discovers src/, test/, and the top-level main function by default.
+testdependency=org.jetbrains.kotlin:kotlin-test-junit5:2.5.0

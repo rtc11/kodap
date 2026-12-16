@@ -1,0 +1,141 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+import org.gradle.api.tasks.JavaExec
+import org.gradle.api.tasks.testing.Test
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
+import java.util.zip.ZipFile
+
+// Invocation-local configuration only. Never change daemon JVM options.
+gradle.projectsEvaluated {
+    def root = gradle.rootProject
+    def props = gradle.startParameter.projectProperties
+    def mode = props['kodapMode']
+    if (!(mode in ['discover', 'export', 'debug'])) throw new GradleException('Missing kodapMode')
+    def kind = props['kodapKind'] ?: 'application'
+    if (!(kind in ['application', 'test'])) throw new GradleException('Invalid kodapKind')
+    def source = props['kodapSource'] ? new File(props['kodapSource']).toPath().toAbsolutePath().normalize() : null
+    def sourceSets = { project -> project.extensions.findByName('sourceSets')?.toList() ?: [] }
+    def rootsFor = { set ->
+        def result = new LinkedHashSet(set.allSource.srcDirs)
+        def kotlin = set.extensions.findByName('kotlin')
+        if (kotlin != null && kotlin.hasProperty('srcDirs')) result.addAll(kotlin.srcDirs)
+        result.collect { it.absoluteFile.toPath().normalize().toString() }
+    }
+    def rootsForTask = { task ->
+        def sets = sourceSets(task.project)
+        if (task instanceof Test) {
+            def classes = task.testClassesDirs.files.collect { it.absolutePath }.toSet()
+            sets = sets.findAll { set -> set.output.classesDirs.files.any { classes.contains(it.absolutePath) } }
+        } else sets = sets.findAll { it.name == 'main' }
+        sets.collectMany { rootsFor(it) }.unique()
+    }
+    def writeJson = { value ->
+        def destination = new File(props['kodapOutput']).toPath().toAbsolutePath()
+        Files.createDirectories(destination.parent)
+        def temporary = Files.createTempFile(destination.parent, 'kodap-', '.json')
+        try {
+            Files.writeString(temporary, JsonOutput.toJson(value))
+            try { Files.move(temporary, destination, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE) }
+            catch (java.nio.file.AtomicMoveNotSupportedException ignored) { Files.move(temporary, destination, StandardCopyOption.REPLACE_EXISTING) }
+        } finally { Files.deleteIfExists(temporary) }
+    }
+    def target = mode == 'discover' ? null : root.tasks.getByPath(props['kodapTarget'] ?: '')
+    if (target != null) {
+        if (!(kind == 'test' ? target instanceof Test : target instanceof JavaExec))
+            throw new GradleException("${target.path} is not a ${kind == 'test' ? 'Test' : 'JavaExec'} task")
+        if (!target.enabled) throw new GradleException("Debug target ${target.path} is disabled")
+    }
+    if (mode == 'debug') {
+        def selection = new JsonSlurper().parse(new File(props['kodapSelection']))
+        def extra = selection.vmArgs ?: []
+        if (extra.any { it.startsWith('-agentlib:jdwp') || it.startsWith('-Xrunjdwp') })
+            throw new GradleException('kodap owns the target JDWP options')
+        target.jvmArgs = (target.jvmArgs ?: []).findAll { !it.startsWith('-agentlib:jdwp') && !it.startsWith('-Xrunjdwp') } + extra
+        target.debugOptions { enabled = true; host = '127.0.0.1'; port = 0; server = true; suspend = true }
+        target.doFirst { target.logger.quiet('KODAP_TARGET_START|' + target.path) }
+        if (target instanceof Test) {
+            def selectors = selection.selectors
+            if (!(selectors instanceof List) || selectors.isEmpty() || selectors.size() % 2 != 0)
+                throw new GradleException('Explicit test selectors are required')
+            def patterns = []
+            for (int i = 0; i < selectors.size(); i += 2) {
+                def flag = selectors[i], value = selectors[i + 1]
+                if (!(flag in ['--select-class', '--select-method']) || !value || value.contains('*'))
+                    throw new GradleException('Unsupported or broad Gradle test selector')
+                if (flag == '--select-method') {
+                    if (value.count('#') != 1) throw new GradleException('Invalid test method selector')
+                    value = value.replace('#', '.')
+                }
+                patterns.add(value)
+            }
+            target.filter.setIncludePatterns(patterns as String[])
+            target.filter.failOnNoMatchingTests = true
+            target.maxParallelForks = 1
+            target.forkEvery = 0
+            target.outputs.upToDateWhen { false }
+            target.outputs.cacheIf { false }
+            target.testLogging.showStandardStreams = true
+        } else if (selection.containsKey('arguments')) target.setArgs(selection.arguments)
+    }
+    if (root.tasks.findByName('_kodapExport') != null) throw new GradleException('Reserved task _kodapExport already exists')
+    root.tasks.register('_kodapExport') {
+        if (target != null) {
+            dependsOn(target.classpath.buildDependencies)
+            if (target instanceof Test) dependsOn(target.testClassesDirs.buildDependencies)
+        }
+        doLast {
+            if (mode == 'discover') {
+                def tasks = root.allprojects.collectMany { project ->
+                    project.tasks.findAll { kind == 'test' ? it instanceof Test : it instanceof JavaExec }.collect { task ->
+                        [task: task.path, project: project.path, directory: project.projectDir.absolutePath, sourceRoots: rootsForTask(task)]
+                    }
+                }
+                def owned = tasks.findAll { item -> source != null && item.sourceRoots.any { source.startsWith(new File(it).toPath().toAbsolutePath().normalize()) } }
+                if (owned.isEmpty() && kind == 'application' && source != null) {
+                    def parents = tasks.findAll { source.startsWith(new File(it.directory).toPath().toAbsolutePath().normalize()) }
+                    def depth = parents.collect { it.directory.length() }.max()
+                    owned = parents.findAll { it.directory.length() == depth }
+                }
+                writeJson([version: 1, kind: kind, targets: owned.sort { it.task }])
+                return
+            }
+            def classpath = target.classpath.files
+            def directories = new LinkedHashSet(classpath.findAll { it.isDirectory() })
+            if (target instanceof Test) directories.addAll(target.testClassesDirs.files)
+            def matched = new LinkedHashSet()
+            root.allprojects.each { project ->
+                sourceSets(project).each { set ->
+                    if (set.output.classesDirs.files.any { classpath.contains(it) }) matched.addAll(rootsFor(set))
+                }
+                def projectJars = classpath.findAll { it.isFile() && it.name.endsWith('.jar') && it.toPath().startsWith(project.layout.buildDirectory.get().asFile.toPath()) }
+                projectJars.each { jar ->
+                    def digest = MessageDigest.getInstance('SHA-256')
+                    jar.withInputStream { input -> byte[] buffer = new byte[65536]; int n; while ((n = input.read(buffer)) != -1) digest.update(buffer, 0, n) }
+                    def cache = new File(root.projectDir, '.gradle/kodap/classes/' + digest.digest().encodeHex().toString())
+                    def complete = new File(cache, '.complete')
+                    if (!complete.exists()) {
+                        cache.mkdirs()
+                        new ZipFile(jar).withCloseable { zip ->
+                            zip.entries().each { entry ->
+                                if (!entry.directory && entry.name.endsWith('.class')) {
+                                    def path = cache.toPath().resolve(entry.name).normalize()
+                                    if (!path.startsWith(cache.toPath())) throw new GradleException('Invalid class archive path')
+                                    Files.createDirectories(path.parent)
+                                    zip.getInputStream(entry).withCloseable { Files.copy(it, path, StandardCopyOption.REPLACE_EXISTING) }
+                                }
+                            }
+                        }
+                        complete.text = 'complete'
+                    }
+                    directories.add(cache)
+                    sourceSets(project).each { matched.addAll(rootsFor(it)) }
+                }
+            }
+            matched.addAll(rootsForTask(target))
+            writeJson([version: 1, kind: kind, task: target.path,
+                classDirectories: directories.collect { it.absolutePath }, sourceRoots: matched.toList()])
+        }
+    }
+}
