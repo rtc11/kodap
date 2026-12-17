@@ -7,6 +7,7 @@ fn int main(String[] args)
     @pool()
     {
         if (args.len == 2 && args[1] == "--dap") return dap_main();
+        if (args.len >= 2 && args[1] == "--history") return history_main(args);
         if (args.len != 5)
         {
             io::eprintfn("Usage: kodap <host> <port> <binary.class.Name> <line>");

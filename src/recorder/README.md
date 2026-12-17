@@ -102,6 +102,11 @@ assume untrusted/truncated traces are valid merely because they contain JSON.
 
 ## Tests and next slices
 
+The C3 [historical-state reader](../client/HISTORY.md) can now inspect recorded
+primitive state after target exit with `out/kodap --history <file> [sequence]`.
+It also provides owned cursor navigation and position-scoped handles for the
+future DAP frontend. It does not resume the JVM or evaluate application code.
+
 ```sh
 c3c build
 c3c test
@@ -121,7 +126,7 @@ checks, disconnect/timeouts, and responsive detach during shutdown. JVM runs use
 Still to implement:
 
 - Recording-mode breakpoints; private pause/resume/live-step control is implemented.
-- Historical-state reader, position-scoped handles, frame activation identities.
+- Frame activation identities, source/class fingerprints, and indexed/delta history.
 - DAP backward/forward stepping, previous breakpoint hits, reverse continue.
 - Historical objects/arrays and expression evaluation.
 - Build-tool launch integration, post-exit inspection, and performance work.

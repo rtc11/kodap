@@ -132,6 +132,16 @@ stepping of the initial JVM thread. The normal JDWP debugger is unchanged.
 
 See [native recorder build, limits, and next slices](src/recorder/README.md).
 
+Captured primitive state can be inspected after the JVM exits:
+
+```sh
+out/kodap --history out/example-trace.jsonl 12
+```
+
+The C3 reader owns historical snapshots and supports cursor navigation internally;
+this CLI prints the selected position as JSON. It does not resume a JVM or load
+application code. See [history reader, recovery, handles, and limits](src/client/HISTORY.md).
+
 ## Tests
 
 ```sh
@@ -154,6 +164,9 @@ required. Integration tests require `kotlinc` and `java` on PATH, and a built
 - `test/recorder_control_test.c3`: real-JVM private control, pause/live-step/resume,
   fragmented requests, descriptor validation, disconnect/timeout recovery, and
   responsive detach during shutdown, with checked JNI and JVM signal checks.
+- `test/history_test.c3`: owned historical snapshots, cursor movement and stale
+  handles, strict bounded trace validation, explicit crash-prefix recovery,
+  live/past isolation, and offline CLI inspection after target exit.
 - `test/breakpoints_test.c3`: stable logical IDs, per-file replacement/clearing,
   duplicates, stale events, verification changes, rejected updates, and repeated
   multi-file JVM sessions with breakpoint edits while stopped.
