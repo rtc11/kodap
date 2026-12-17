@@ -5,6 +5,13 @@
       "sources": ["src/client/**"],
       "test-sources": ["test/**"],
     },
+    "recorder": {
+      "type": "dynamic-lib",
+      "name": "kodap-recorder",
+      "linker": "/usr/bin/ld",
+      "show-backtrace": false,
+      "sources": ["src/recorder/**"],
+    },
   }
 }
 

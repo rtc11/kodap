@@ -122,6 +122,16 @@ explicit page requests support up to 1000 children. String previews are capped
 at 4096 UTF-8 bytes and labelled when truncated. Editing, REPL/watch expression
 evaluation and arbitrary method invocation are not supported.
 
+## Experimental native recording
+
+A separate C3 JVMTI agent can record Kotlin source positions, call stacks, and
+primitive locals without breakpoints. This is the first time-travel feasibility
+slice, not yet backward/forward DAP navigation or historical expression evaluation.
+An optional private control channel supports cooperative pause/resume and live
+stepping of the initial JVM thread. The normal JDWP debugger is unchanged.
+
+See [native recorder build, limits, and next slices](src/recorder/README.md).
+
 ## Tests
 
 ```sh
@@ -138,6 +148,12 @@ required. Integration tests require `kotlinc` and `java` on PATH, and a built
   and a custom `@file:JvmName` facade, without explicit class/source launch options.
 - `test/class_index_test.c3`: compiled source/line mapping, package matching, and
   rejection of truncated classfiles.
+- `test/recorder_test.c3`: native C3 agent loading, breakpoint-free execution
+  histories, recursive/caller locals, capture limits, Unicode/primitive fidelity,
+  rejected options, and protection of existing output files.
+- `test/recorder_control_test.c3`: real-JVM private control, pause/live-step/resume,
+  fragmented requests, descriptor validation, disconnect/timeout recovery, and
+  responsive detach during shutdown, with checked JNI and JVM signal checks.
 - `test/breakpoints_test.c3`: stable logical IDs, per-file replacement/clearing,
   duplicates, stale events, verification changes, rejected updates, and repeated
   multi-file JVM sessions with breakpoint edits while stopped.
